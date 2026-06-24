@@ -1,0 +1,63 @@
+---
+description: Kotlin Multiplatform + Compose Multiplatform 项目架构与开发约定
+alwaysApply: true
+---
+
+# KMP + Compose Multiplatform 约定
+
+## 项目形态
+
+- 这是 **Kotlin Multiplatform + Compose Multiplatform** 项目，**UI 全共享**（`shared/src/commonMain`）。
+- Kotlin **2.1+ / K2**；UI 一律用 **Compose Multiplatform**，**禁止** SwiftUI、Android XML Layout。
+- 平台入口（`androidApp`、`iosApp`）只做壳层，共享 UI 与业务在 `shared` 模块。
+
+## 代码分层
+
+- **业务逻辑**只放 `commonMain`；Repository、ViewModel、UseCase、网络、序列化模型均在此。
+- 平台差异用 **expect/actual**，actual 实现放 `androidMain` / `iosMain`，保持接口最小化。
+
+```kotlin
+// commonMain
+expect fun createHttpClient(): HttpClient
+
+// androidMain / iosMain
+actual fun createHttpClient(): HttpClient = ...
+```
+
+## 网络与序列化
+
+- 网络：**Ktor Client**（引擎按平台 actual 注入）。
+- 序列化：**kotlinx.serialization**，全局配置 `ignoreUnknownKeys = true`。
+
+```kotlin
+val json = Json { ignoreUnknownKeys = true }
+```
+
+## 状态管理
+
+- 用 **ViewModel + StateFlow** 管理状态；UI 用 **collectAsState** 订阅。
+- 不在 Composable 中直接发起网络请求或写业务逻辑。
+
+```kotlin
+@Composable
+fun WeatherScreen(viewModel: WeatherViewModel) {
+    val uiState by viewModel.uiState.collectAsState()
+    // 根据 uiState 渲染
+}
+```
+
+## 开发流程
+
+- **先契约后实现**：先定数据模型、接口、状态形状，再写实现。
+- **小步提交**：每次改动聚焦单一目标，便于回滚与审查。
+- 改动后必须做验证再视为完成。
+
+## 构建验证（注意当前无 Xcode）
+
+本机仅装了 Command Line Tools，没有完整 Xcode，`iphoneos` SDK 不可用，
+所以 **`./gradlew build` 会在 iOS framework 链接步骤失败**（环境问题，非代码问题）。
+装好 Xcode 前，用下面命令验证，**不要**用 `./gradlew build` 判断成败：
+
+- Android：`./gradlew :androidApp:assembleDebug`
+- iOS 编译校验：`./gradlew :shared:compileKotlinIosArm64`（只编到 klib，无需 Xcode SDK）
+- 装好 Xcode 后再以 `./gradlew build` 全量通过为准。
