@@ -30,10 +30,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.CardDefaults
+import dev.icerock.moko.permissions.compose.BindEffect
+import dev.icerock.moko.permissions.compose.rememberPermissionsControllerFactory
 import com.yongda.weatherapp.domain.model.CityResult
 import com.yongda.weatherapp.domain.model.CurrentWeather
 import com.yongda.weatherapp.domain.model.DailyWeather
 import com.yongda.weatherapp.domain.model.WeatherInfo
+import com.yongda.weatherapp.platform.nowMillis
 import com.yongda.weatherapp.presentation.theme.spacing
 
 // 北京坐标（首屏默认城市）
@@ -42,7 +46,13 @@ private const val BEIJING_LON = 116.4074
 
 @Composable
 fun WeatherScreen() {
-    val viewModel = remember { WeatherViewModel() }
+    val permissionsFactory = rememberPermissionsControllerFactory()
+    val permissionsController = remember(permissionsFactory) {
+        permissionsFactory.createPermissionsController()
+    }
+    BindEffect(permissionsController)
+
+    val viewModel = remember { WeatherViewModel(permissionsController = permissionsController) }
     val uiState by viewModel.uiState.collectAsState()
     val searchResults by viewModel.searchResults.collectAsState()
     val cityName by viewModel.cityName.collectAsState()
@@ -90,7 +100,12 @@ fun WeatherScreen() {
             ) {
                 when (val state = uiState) {
                     is WeatherUiState.Loading -> CircularProgressIndicator()
-                    is WeatherUiState.Success -> WeatherContent(cityName, state.weather)
+                    is WeatherUiState.Success -> WeatherContent(
+                        cityName = cityName,
+                        weather = state.weather,
+                        fromCache = state.fromCache,
+                        timestamp = state.timestamp,
+                    )
                     is WeatherUiState.Error -> ErrorContent(
                         message = state.message,
                         onRetry = { viewModel.retry() },
@@ -153,11 +168,19 @@ private fun SearchResults(
 }
 
 @Composable
-private fun WeatherContent(cityName: String, weather: WeatherInfo) {
+private fun WeatherContent(
+    cityName: String,
+    weather: WeatherInfo,
+    fromCache: Boolean,
+    timestamp: Long,
+) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md),
     ) {
+        if (fromCache) {
+            item { OfflineBanner(timestamp) }
+        }
         item { CurrentWeatherCard(cityName, weather.current) }
         item {
             Text(
@@ -172,6 +195,38 @@ private fun WeatherContent(cityName: String, weather: WeatherInfo) {
         ) { day ->
             DailyRow(day)
         }
+    }
+}
+
+@Composable
+private fun OfflineBanner(timestamp: Long) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+        ),
+    ) {
+        Text(
+            text = "离线数据 · 缓存于${relativeTime(timestamp)}",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(MaterialTheme.spacing.md),
+        )
+    }
+}
+
+/** 把缓存时刻格式化为「刚刚 / N 分钟前 / N 小时前 / N 天前」。 */
+private fun relativeTime(timestamp: Long): String {
+    val diff = nowMillis() - timestamp
+    if (diff < 0) return "刚刚"
+    val minutes = diff / 60_000
+    return when {
+        minutes < 1 -> "刚刚"
+        minutes < 60 -> "$minutes 分钟前"
+        minutes < 60 * 24 -> "${minutes / 60} 小时前"
+        else -> "${minutes / (60 * 24)} 天前"
     }
 }
 

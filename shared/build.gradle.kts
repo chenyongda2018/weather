@@ -40,8 +40,6 @@ kotlin {
             implementation(libs.compose.uiToolingPreview)
             // Ktor engine for Android
             implementation(libs.ktor.client.okhttp)
-            // 定位（FusedLocation）
-            implementation(libs.play.services.location)
         }
         commonMain.dependencies {
             implementation(libs.compose.runtime)
@@ -62,6 +60,12 @@ kotlin {
             implementation(libs.ktor.serialization.kotlinxJson)
             // Compose Multiplatform Navigation
             implementation(libs.navigation.compose)
+            // 运行时权限（KMP）
+            implementation(libs.moko.permissions.compose)
+            implementation(libs.moko.permissions.location)
+            // 本地键值缓存（KMP）
+            implementation(libs.multiplatform.settings.noArg)
+            implementation(libs.multiplatform.settings.serialization)
         }
         iosMain.dependencies {
             // Ktor engine for iOS

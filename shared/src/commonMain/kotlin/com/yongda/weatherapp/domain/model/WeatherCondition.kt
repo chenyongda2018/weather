@@ -1,9 +1,12 @@
 package com.yongda.weatherapp.domain.model
 
+import kotlinx.serialization.Serializable
+
 /**
  * 天气状况，由 Open-Meteo 的 WMO weather code 归类而来。
  * [description] 为给 UI 直接展示的中文描述。
  */
+@Serializable
 enum class WeatherCondition(val description: String) {
     CLEAR("晴"),
     MAINLY_CLEAR("晴间多云"),
