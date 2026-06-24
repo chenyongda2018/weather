@@ -1,6 +1,6 @@
 package com.yongda.weatherapp.data.repository
 
-import com.yongda.weatherapp.data.remote.createHttpClient
+import com.yongda.weatherapp.data.remote.defaultHttpClient
 import com.yongda.weatherapp.data.remote.dto.OpenMeteoResponse
 import com.yongda.weatherapp.domain.WeatherException
 import com.yongda.weatherapp.domain.model.CurrentWeather
@@ -15,7 +15,7 @@ import io.ktor.client.request.parameter
 import kotlinx.coroutines.CancellationException
 
 class WeatherRepositoryImpl(
-    private val httpClient: HttpClient = createHttpClient(),
+    private val httpClient: HttpClient = defaultHttpClient,
 ) : WeatherRepository {
 
     override suspend fun getWeather(lat: Double, lon: Double): WeatherInfo {

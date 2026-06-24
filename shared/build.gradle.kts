@@ -40,6 +40,8 @@ kotlin {
             implementation(libs.compose.uiToolingPreview)
             // Ktor engine for Android
             implementation(libs.ktor.client.okhttp)
+            // 定位（FusedLocation）
+            implementation(libs.play.services.location)
         }
         commonMain.dependencies {
             implementation(libs.compose.runtime)

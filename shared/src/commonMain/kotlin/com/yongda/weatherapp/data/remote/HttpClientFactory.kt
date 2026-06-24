@@ -24,3 +24,9 @@ fun createHttpClient(): HttpClient = HttpClient {
         )
     }
 }
+
+/**
+ * 进程级共享的默认 HttpClient。各 Repository 默认复用它，避免每个 ViewModel
+ * 都新建独立连接池/线程池，并可复用对同一域名的 HTTP/2 连接。
+ */
+val defaultHttpClient: HttpClient by lazy { createHttpClient() }
