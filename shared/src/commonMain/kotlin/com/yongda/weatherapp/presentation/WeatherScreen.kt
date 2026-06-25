@@ -39,6 +39,7 @@ import com.yongda.weatherapp.domain.model.DailyWeather
 import com.yongda.weatherapp.domain.model.WeatherInfo
 import com.yongda.weatherapp.platform.nowMillis
 import com.yongda.weatherapp.presentation.theme.spacing
+import kotlinx.coroutines.delay
 
 // 北京坐标（首屏默认城市）
 private const val BEIJING_LAT = 39.9042
@@ -200,6 +201,14 @@ private fun WeatherContent(
 
 @Composable
 private fun OfflineBanner(timestamp: Long) {
+    // 每分钟刷新一次「当前时间」，使相对时间文案不会停留在最初渲染的值
+    var now by remember { mutableStateOf(nowMillis()) }
+    LaunchedEffect(timestamp) {
+        while (true) {
+            now = nowMillis()
+            delay(60_000)
+        }
+    }
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -207,7 +216,7 @@ private fun OfflineBanner(timestamp: Long) {
         ),
     ) {
         Text(
-            text = "离线数据 · 缓存于${relativeTime(timestamp)}",
+            text = "离线数据 · 缓存于${relativeTime(timestamp, now)}",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSecondaryContainer,
             modifier = Modifier
@@ -217,9 +226,9 @@ private fun OfflineBanner(timestamp: Long) {
     }
 }
 
-/** 把缓存时刻格式化为「刚刚 / N 分钟前 / N 小时前 / N 天前」。 */
-private fun relativeTime(timestamp: Long): String {
-    val diff = nowMillis() - timestamp
+/** 把缓存时刻格式化为「刚刚 / N 分钟前 / N 小时前 / N 天前」（[now] 为参考的当前时刻）。 */
+private fun relativeTime(timestamp: Long, now: Long): String {
+    val diff = now - timestamp
     if (diff < 0) return "刚刚"
     val minutes = diff / 60_000
     return when {

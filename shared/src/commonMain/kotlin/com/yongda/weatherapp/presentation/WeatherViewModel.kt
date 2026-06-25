@@ -3,7 +3,6 @@ package com.yongda.weatherapp.presentation
 import com.yongda.weatherapp.data.repository.GeocodingRepositoryImpl
 import com.yongda.weatherapp.data.repository.WeatherRepositoryImpl
 import com.yongda.weatherapp.domain.GeocodingException
-import com.yongda.weatherapp.domain.WeatherException
 import com.yongda.weatherapp.domain.location.LocationException
 import com.yongda.weatherapp.domain.location.LocationProvider
 import com.yongda.weatherapp.domain.location.createLocationProvider
@@ -90,19 +89,26 @@ class WeatherViewModel(
 
     /**
      * 收集仓库的「缓存优先 + 后台刷新」流：缓存与最新数据都会更新到 [uiState]。
-     * 网络失败且无缓存时仓库会抛 [WeatherException]，在此转为错误态。
+     * 网络失败且无缓存时仓库会抛 WeatherException，在此由 .catch 转为错误态。
      */
     private suspend fun collectWeather(lat: Double, lon: Double) {
+        val target = Coordinates(lat, lon)
         weatherRepository.getWeather(lat, lon)
             .catch { e ->
-                _uiState.value = WeatherUiState.Error(e.message ?: "未知错误")
+                // 仅当仍是当前目标时才写错误态，避免被取消的旧请求覆盖新城市
+                if (lastTarget == target) {
+                    _uiState.value = WeatherUiState.Error(e.message ?: "未知错误")
+                }
             }
             .collect { result ->
-                _uiState.value = WeatherUiState.Success(
-                    weather = result.weather,
-                    fromCache = result.fromCache,
-                    timestamp = result.timestamp,
-                )
+                // 快速切换城市时，已取消的旧流可能还在途中发射；用目标坐标守卫，避免旧数据闪现
+                if (lastTarget == target) {
+                    _uiState.value = WeatherUiState.Success(
+                        weather = result.weather,
+                        fromCache = result.fromCache,
+                        timestamp = result.timestamp,
+                    )
+                }
             }
     }
 
@@ -159,9 +165,8 @@ class WeatherViewModel(
                 _uiState.value = WeatherUiState.Error("已取消定位授权")
             } catch (e: LocationException) {
                 _uiState.value = WeatherUiState.Error(e.message ?: "定位失败")
-            } catch (e: WeatherException) {
-                _uiState.value = WeatherUiState.Error(e.message ?: "未知错误")
             }
+            // 天气加载相关异常（含 WeatherException）已由 collectWeather 的 .catch 统一处理
         }
     }
 

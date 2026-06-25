@@ -12,13 +12,13 @@ import com.yongda.weatherapp.domain.model.WeatherCondition
 import com.yongda.weatherapp.domain.model.WeatherInfo
 import com.yongda.weatherapp.domain.model.WeatherResult
 import com.yongda.weatherapp.domain.repository.WeatherRepository
+import com.yongda.weatherapp.platform.ioDispatcher
 import com.yongda.weatherapp.platform.nowMillis
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -51,7 +51,7 @@ class WeatherRepositoryImpl(
                 throw WeatherException("获取天气数据失败：${e.message}", e)
             }
         }
-    }.flowOn(Dispatchers.Default)
+    }.flowOn(ioDispatcher)
 
     private suspend fun fetchFromNetwork(lat: Double, lon: Double): WeatherInfo {
         val response: OpenMeteoResponse = httpClient.get(BASE_URL) {

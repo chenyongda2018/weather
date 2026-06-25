@@ -40,11 +40,20 @@ class SettingsWeatherCache(
 
     private val settings: Settings by lazy(settingsFactory)
 
+    /**
+     * 读取缓存。任何异常（如版本升级后 schema 变化导致的反序列化失败、脏数据）都视为「缓存未命中」，
+     * 返回 null 而非抛出，避免升级后首次启动崩溃；同时清理掉这条坏数据。
+     */
     override fun load(): CachedWeather? =
-        settings.decodeValueOrNull(CachedWeather.serializer(), KEY_LAST_WEATHER)
+        runCatching { settings.decodeValueOrNull(CachedWeather.serializer(), KEY_LAST_WEATHER) }
+            .getOrElse {
+                runCatching { settings.remove(KEY_LAST_WEATHER) }
+                null
+            }
 
     override fun save(value: CachedWeather) {
-        settings.encodeValue(CachedWeather.serializer(), KEY_LAST_WEATHER, value)
+        // 写缓存为「尽力而为」，失败不应影响主流程
+        runCatching { settings.encodeValue(CachedWeather.serializer(), KEY_LAST_WEATHER, value) }
     }
 
     private companion object {
