@@ -27,6 +27,8 @@ kotlin {
         commonMain.dependencies {
             api(projects.shared.domain)
             implementation(projects.shared.core)
+            implementation(libs.koin.core)
+            implementation(libs.koin.compose.viewmodel)
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)

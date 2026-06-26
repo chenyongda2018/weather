@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -38,31 +37,28 @@ import com.yongda.weatherapp.presentation.theme.weatherSemantic
 import dev.icerock.moko.permissions.PermissionsController
 import dev.icerock.moko.permissions.compose.BindEffect
 import dev.icerock.moko.permissions.compose.rememberPermissionsControllerFactory
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 
 private const val BEIJING_LAT = 39.9042
 private const val BEIJING_LON = 116.4074
 
 @Composable
-fun WeatherScreen(
-    viewModelFactory: (PermissionsController) -> WeatherViewModel,
-) {
+fun WeatherScreen() {
     val permissionsFactory = rememberPermissionsControllerFactory()
     val permissionsController = remember(permissionsFactory) {
         permissionsFactory.createPermissionsController()
     }
     BindEffect(permissionsController)
 
-    val viewModel = remember(permissionsController) { viewModelFactory(permissionsController) }
+    val viewModel = koinViewModel<WeatherViewModel> { parametersOf(permissionsController) }
     val uiState by viewModel.uiState.collectAsState()
     val searchResults by viewModel.searchResults.collectAsState()
     val cityName by viewModel.cityName.collectAsState()
     var query by remember { mutableStateOf("") }
 
-    LaunchedEffect(Unit) {
-        viewModel.loadWeather(BEIJING_LAT, BEIJING_LON)
-    }
-    DisposableEffect(Unit) {
-        onDispose { viewModel.clear() }
+    LaunchedEffect(viewModel) {
+        viewModel.loadInitialWeatherIfNeeded(BEIJING_LAT, BEIJING_LON)
     }
 
     val accentBrush = rememberAccentBackground(uiState)

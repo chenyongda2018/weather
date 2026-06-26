@@ -1,5 +1,7 @@
 package com.yongda.weatherapp.presentation
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.yongda.weatherapp.domain.GeocodingException
 import com.yongda.weatherapp.domain.location.LocationException
 import com.yongda.weatherapp.domain.location.LocationProvider
@@ -14,12 +16,7 @@ import dev.icerock.moko.permissions.Permission
 import dev.icerock.moko.permissions.PermissionsController
 import dev.icerock.moko.permissions.RequestCanceledException
 import dev.icerock.moko.permissions.location.LOCATION
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,9 +41,7 @@ class WeatherViewModel(
     private val weatherRepository: WeatherRepository,
     private val geocodingRepository: GeocodingRepository,
     private val locationProvider: LocationProvider,
-    dispatcher: CoroutineDispatcher = Dispatchers.Main,
-) {
-    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow<WeatherUiState>(WeatherUiState.Loading)
     val uiState: StateFlow<WeatherUiState> = _uiState.asStateFlow()
@@ -62,10 +57,16 @@ class WeatherViewModel(
 
     private var lastTarget: Coordinates? = null
 
+    fun loadInitialWeatherIfNeeded(lat: Double, lon: Double) {
+        if (lastTarget == null) {
+            loadWeather(lat, lon)
+        }
+    }
+
     fun loadWeather(lat: Double, lon: Double) {
         lastTarget = Coordinates(lat, lon)
         loadJob?.cancel()
-        loadJob = scope.launch {
+        loadJob = viewModelScope.launch {
             _uiState.value = WeatherUiState.Loading
             collectWeather(lat, lon)
         }
@@ -101,7 +102,7 @@ class WeatherViewModel(
             _searchResults.value = emptyList()
             return
         }
-        searchJob = scope.launch {
+        searchJob = viewModelScope.launch {
             delay(300)
             try {
                 _searchResults.value = geocodingRepository.searchCity(query)
@@ -121,7 +122,7 @@ class WeatherViewModel(
         searchJob?.cancel()
         _searchResults.value = emptyList()
         loadJob?.cancel()
-        loadJob = scope.launch {
+        loadJob = viewModelScope.launch {
             _uiState.value = WeatherUiState.Loading
             try {
                 permissionsController.providePermission(Permission.LOCATION)
@@ -139,9 +140,5 @@ class WeatherViewModel(
                 _uiState.value = WeatherUiState.Error(e.message ?: "定位失败")
             }
         }
-    }
-
-    fun clear() {
-        scope.cancel()
     }
 }

@@ -101,25 +101,28 @@
 
 ```
 weather/
-├── shared/                          # 核心：业务 + UI 全共享
-│   └── src/
-│       ├── commonMain/              # ViewModel、Repository、Compose UI、主题
-│       ├── androidMain/             # 定位、Ktor OkHttp、平台调度器
-│       └── iosMain/                 # 定位、Ktor Darwin、平台调度器
-├── androidApp/                      # Android 入口（MainActivity）
-├── iosApp/                          # iOS 壳工程（ComposeUIViewController）
-└── gradle/libs.versions.toml        # 依赖版本目录
+├── shared/                              # KMP 共享模块（聚合层）
+│   ├── core/                            # 平台抽象（Platform、Dispatchers、Time）
+│   ├── domain/                          # 领域模型、Repository 接口、异常、LocationProvider
+│   ├── data/                            # Ktor 网络、DTO、Repository 实现、本地缓存
+│   ├── feature-weather/                 # WeatherScreen、WeatherViewModel、主题
+│   └── src/commonMain/                  # App.kt、di/AppModule.kt（组装入口）
+├── androidApp/                          # Android 入口（MainActivity）
+├── iosApp/                              # iOS 壳工程（ComposeUIViewController）
+└── gradle/libs.versions.toml            # 依赖版本目录
 ```
 
-### 分层说明
+### 模块说明
 
-| 层级 | 路径 | 职责 |
+| 模块 | 职责 | 依赖 |
 |------|------|------|
-| presentation | `shared/.../presentation/` | `WeatherScreen`、`WeatherViewModel`、`AppTheme` |
-| domain | `shared/.../domain/` | 领域模型、Repository 接口、`LocationProvider` 契约 |
-| data | `shared/.../data/` | Ktor 网络、DTO、Repository 实现、本地缓存 |
-| platform | `shared/.../platform/` | `expect`/`actual`（时间、I/O 调度器等） |
+| `shared:core` | `expect`/`actual` 平台抽象（时间、I/O 调度器） | — |
+| `shared:domain` | 领域模型、Repository 接口、`LocationProvider` 契约 | `core` |
+| `shared:data` | Ktor 网络、DTO、Repository 实现、本地缓存 | `core`、`domain` |
+| `shared:feature-weather` | `WeatherScreen`、`WeatherViewModel`、`AppTheme` | `core`、`domain`、`data` |
+| `shared`（聚合） | `App.kt` 组装入口，聚合导出所有子模块 | 全部子模块 |
 
+依赖方向单向：`feature-weather` → `domain` / `data` → `core`，由 Gradle 编译器保证不可反向依赖。
 平台差异通过 `expect`/`actual` 隔离，commonMain 不直接依赖平台 API。
 
 ## 环境要求

@@ -25,6 +25,7 @@ kotlin {
         }
         commonMain.dependencies {
             api(projects.shared.domain)
+            implementation(libs.koin.core)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.ktor.client.core)

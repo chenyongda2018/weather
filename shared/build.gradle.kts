@@ -39,6 +39,8 @@ kotlin {
             api(projects.shared.domain)
             api(projects.shared.data)
             api(projects.shared.featureWeather)
+            implementation(libs.koin.core)
+            implementation(libs.koin.compose)
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)

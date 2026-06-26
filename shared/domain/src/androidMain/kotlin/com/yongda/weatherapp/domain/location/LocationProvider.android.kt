@@ -15,14 +15,6 @@ import kotlinx.coroutines.withTimeout
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/**
- * Android 定位依赖持有器。需在应用启动时（如 Activity）注入 [applicationContext]（定位所需 context）。
- * 运行时权限由 commonMain 的 moko-permissions 负责申请，这里不再处理。
- */
-object AndroidLocationDependencies {
-    var applicationContext: Context? = null
-}
-
 class AndroidLocationProvider(
     private val context: Context,
 ) : LocationProvider {
@@ -95,7 +87,5 @@ class AndroidLocationProvider(
 }
 
 actual fun createLocationProvider(): LocationProvider {
-    val context = AndroidLocationDependencies.applicationContext
-        ?: throw LocationException("AndroidLocationDependencies.applicationContext 未初始化")
-    return AndroidLocationProvider(context)
+    error("On Android, LocationProvider is provided via Koin's androidPlatformModule")
 }

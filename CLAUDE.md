@@ -22,16 +22,23 @@ Kotlin Multiplatform + Compose Multiplatform 天气应用，逻辑和 UI 全共�
 
 ```
 weatherApp/
-├── shared/                 # KMP 共享模块（核心代码全在这里）
-│   └── src/
-│       ├── commonMain/     # 业务逻辑、UI、ViewModel、Repository
-│       ├── androidMain/    # expect/actual（Ktor OkHttp 引擎等）
-│       └── iosMain/        # expect/actual（Ktor Darwin 引擎等）
-├── androidApp/             # Android 入口（仅 MainActivity）
-├── iosApp/                 # iOS 入口（仅 SwiftUI 壳，调用 Compose）
-├── gradle/libs.versions.toml  # 版本目录（所有依赖版本在此管理）
+├── shared/                        # KMP 共享模块（聚合层）
+│   ├── core/                      # 平台抽象（Platform、Dispatchers、Time）
+│   │   └── src/{commonMain,androidMain,iosMain}/
+│   ├── domain/                    # 领域模型、Repository 接口、异常定义、LocationProvider
+│   │   └── src/{commonMain,androidMain,iosMain}/
+│   ├── data/                      # 网络层 DTO、Repository 实现、缓存
+│   │   └── src/commonMain/
+│   ├── feature-weather/           # UI 组件、WeatherViewModel、主题
+│   │   └── src/commonMain/
+│   └── src/commonMain/            # App.kt、di/AppModule.kt（组装入口）
+├── androidApp/                    # Android 入口（仅 MainActivity）
+├── iosApp/                        # iOS 入口（仅 SwiftUI 壳，调用 Compose）
+├── gradle/libs.versions.toml     # 版本目录（所有依赖版本在此管理）
 └── CLAUDE.md
 ```
+
+**模块依赖方向：** `feature-weather` → `domain` / `data` → `core`（单向，编译器保证）。
 
 ## 编码规范
 

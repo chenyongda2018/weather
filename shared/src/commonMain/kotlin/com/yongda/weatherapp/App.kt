@@ -7,8 +7,6 @@ import com.yongda.weatherapp.presentation.theme.AppTheme
 @Composable
 fun App() {
     AppTheme {
-        WeatherScreen(viewModelFactory = { permissionsController ->
-            AppDependencies.createWeatherViewModel(permissionsController)
-        })
+        WeatherScreen()
     }
 }
