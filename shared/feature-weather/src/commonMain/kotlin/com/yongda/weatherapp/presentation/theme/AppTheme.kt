@@ -8,25 +8,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.dp
 
-/** 统一圆角。组件里取 MaterialTheme.shapes，不要写死 RoundedCornerShape。 */
 private val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(4.dp),
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(32.dp),
 )
 
-/**
- * 应用统一主题。颜色、字号、圆角、间距都集中在此，组件只从主题取用，禁止写死。
- */
 @Composable
 fun AppTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
     val colorScheme = if (darkTheme) DarkColors else LightColors
-    CompositionLocalProvider(LocalSpacing provides Spacing()) {
+    val weatherSemantic = if (darkTheme) DarkWeatherSemantic else LightWeatherSemantic
+    CompositionLocalProvider(
+        LocalSpacing provides Spacing(),
+        LocalWeatherSemantic provides weatherSemantic,
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = AppTypography,
