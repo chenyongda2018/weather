@@ -17,7 +17,7 @@ mokoPermissions = "0.20.1"
 multiplatformSettings = "1.3.0"
 ktor = "3.5.0"
 kotlinxCoroutines = "1.11.0"
-koin = "4.0.4"
+koin = "4.2.2"
 kotlinxSerialization = "1.11.0"
 navigationCompose = "2.9.2"
 
