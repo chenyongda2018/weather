@@ -17,6 +17,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
@@ -111,16 +112,19 @@ class WeatherUseCaseTest {
     private class InMemoryFavoriteCityRepository(
         initialFavorites: List<CityResult> = emptyList(),
     ) : FavoriteCityRepository {
-        private val favorites = initialFavorites.toMutableList()
+        private val _favorites = kotlinx.coroutines.flow.MutableStateFlow(initialFavorites.toList())
 
-        override suspend fun favoriteCities(): List<CityResult> = favorites.toList()
+        override fun observeFavorites(): kotlinx.coroutines.flow.Flow<List<CityResult>> =
+            _favorites.asStateFlow()
+
+        override suspend fun favoriteCities(): List<CityResult> = _favorites.value
 
         override suspend fun addFavorite(city: CityResult) {
-            favorites += city
+            _favorites.value = _favorites.value + city
         }
 
         override suspend fun removeFavorite(city: CityResult) {
-            favorites.removeAll { it.hasSameIdentityAs(city) }
+            _favorites.value = _favorites.value.filterNot { it.hasSameIdentityAs(city) }
         }
     }
 }
