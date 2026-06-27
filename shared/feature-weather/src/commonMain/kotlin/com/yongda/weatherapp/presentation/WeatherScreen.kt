@@ -80,7 +80,7 @@ fun WeatherScreen() {
                     .fillMaxSize()
                     .padding(innerPadding)
                     .padding(horizontal = MaterialTheme.spacing.md),
-                verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md),
+                verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm + MaterialTheme.spacing.xs),
             ) {
                 WeatherSearchBar(
                     query = query,
@@ -92,6 +92,7 @@ fun WeatherScreen() {
                         query = ""
                         viewModel.loadByCurrentLocation()
                     },
+                    modifier = Modifier.padding(top = MaterialTheme.spacing.sm),
                 )
                 if (searchResults.isNotEmpty()) {
                     WeatherSearchResults(
@@ -157,11 +158,11 @@ private fun rememberAccentBackground(uiState: WeatherUiState): Brush {
         is WeatherUiState.Success -> uiState.weather.current.condition.accentColor(semantic)
         else -> scheme.primary
     }
-    return remember(uiState, accent, scheme.background) {
+    return remember(uiState, accent, scheme.primaryContainer, scheme.secondaryContainer, scheme.background) {
         Brush.verticalGradient(
             colors = listOf(
-                accent.copy(alpha = 0.22f),
-                accent.copy(alpha = 0.08f),
+                accent.copy(alpha = 0.18f),
+                scheme.primaryContainer.copy(alpha = 0.20f),
                 scheme.background,
                 scheme.background,
             ),

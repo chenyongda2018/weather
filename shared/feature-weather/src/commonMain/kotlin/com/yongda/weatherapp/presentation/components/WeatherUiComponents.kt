@@ -1,5 +1,6 @@
 package com.yongda.weatherapp.presentation.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,12 +12,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -71,9 +74,11 @@ fun WeatherSearchBar(
         OutlinedTextField(
             value = query,
             onValueChange = onQueryChange,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .height(58.dp),
             singleLine = true,
-            shape = MaterialTheme.shapes.medium,
+            shape = MaterialTheme.shapes.large,
             placeholder = {
                 Text(
                     text = "搜索城市",
@@ -81,15 +86,16 @@ fun WeatherSearchBar(
                 )
             },
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                focusedContainerColor = MaterialTheme.colorScheme.surface,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                focusedBorderColor = Color.Transparent,
+                unfocusedBorderColor = Color.Transparent,
+                focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.84f),
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.76f),
             ),
         )
         FilledTonalButton(
             onClick = onLocate,
-            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.height(58.dp),
+            shape = MaterialTheme.shapes.large,
             contentPadding = ButtonDefaults.ContentPadding,
         ) {
             Text("定位")
@@ -105,11 +111,11 @@ fun WeatherSearchResults(
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
     ) {
         LazyColumn(
             modifier = Modifier.heightIn(max = 240.dp),
@@ -172,18 +178,11 @@ fun WeatherContentPanel(
             CurrentWeatherHeroCard(
                 cityName = cityName,
                 current = weather.current,
+                timestamp = timestamp,
             )
         }
         item {
-            Text(
-                text = "未来几天",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(
-                    start = MaterialTheme.spacing.xs,
-                    top = MaterialTheme.spacing.xs,
-                ),
-            )
+            ForecastSectionHeader()
         }
         itemsIndexed(
             items = weather.dailyForecast,
@@ -199,21 +198,23 @@ fun WeatherContentPanel(
 fun CurrentWeatherHeroCard(
     cityName: String,
     current: CurrentWeather,
+    timestamp: Long,
     modifier: Modifier = Modifier,
 ) {
     val accent = current.condition.accentColor(MaterialTheme.weatherSemantic)
+    val scheme = MaterialTheme.colorScheme
     val gradient = Brush.linearGradient(
         colors = listOf(
-            accent.copy(alpha = 0.28f),
-            MaterialTheme.colorScheme.surfaceContainerHigh,
-            MaterialTheme.colorScheme.surface,
+            scheme.surface.copy(alpha = 0.95f),
+            scheme.surfaceContainerHigh.copy(alpha = 0.92f),
         ),
     )
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.3f)),
     ) {
         Box(
             modifier = Modifier
@@ -221,63 +222,89 @@ fun CurrentWeatherHeroCard(
                 .background(gradient)
                 .padding(MaterialTheme.spacing.lg),
         ) {
+            WeatherGlow(
+                color = accent,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 34.dp, y = (-38).dp)
+                    .size(150.dp),
+                alpha = 0.15f,
+            )
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.Top,
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.xs),
+                    ) {
                         Text(
                             text = cityName,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = scheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             text = current.condition.description,
                             style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = scheme.onSurfaceVariant,
                         )
                     }
-                    WeatherIcon(
-                        condition = current.condition,
-                        size = 56.sp,
-                    )
+                    Surface(
+                        modifier = Modifier.size(78.dp),
+                        shape = CircleShape,
+                        color = scheme.surface.copy(alpha = 0.52f),
+                        border = BorderStroke(1.dp, scheme.surface.copy(alpha = 0.68f)),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            WeatherIcon(
+                                condition = current.condition,
+                                size = 48.sp,
+                            )
+                        }
+                    }
                 }
                 Row(
                     verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.xs),
                 ) {
                     Text(
                         text = current.temperature.roundToInt().toString(),
                         style = MaterialTheme.typography.displayLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = scheme.onSurface,
                         fontWeight = FontWeight.Light,
                     )
                     Text(
                         text = "°C",
                         style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 10.dp),
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = MaterialTheme.spacing.md),
                     )
                 }
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm),
                 ) {
-                    Text(
-                        text = "风速 ${formatWindSpeed(current.windSpeed)} km/h",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(
-                            horizontal = MaterialTheme.spacing.md,
-                            vertical = MaterialTheme.spacing.xs,
-                        ),
+                    HeroMetricChip(
+                        label = "风速",
+                        value = "${formatWindSpeed(current.windSpeed)} km/h",
+                        modifier = Modifier.weight(1f),
+                    )
+                    HeroMetricChip(
+                        label = "天气",
+                        value = current.condition.description,
+                        modifier = Modifier.weight(1f),
+                    )
+                    HeroMetricChip(
+                        label = "更新",
+                        value = relativeTime(timestamp, nowMillis()),
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
@@ -293,13 +320,23 @@ fun DailyForecastCard(
 ) {
     val accent = day.condition.accentColor(MaterialTheme.weatherSemantic)
     val (dateLabel, dateSub) = formatForecastDate(day.date, index)
+    val scheme = MaterialTheme.colorScheme
+    val isToday = index == 0
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            containerColor = if (isToday) {
+                scheme.surface.copy(alpha = 0.92f)
+            } else {
+                scheme.surface.copy(alpha = 0.82f)
+            },
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isToday) 2.dp else 0.dp),
+        border = BorderStroke(
+            width = if (isToday) 1.5f.dp else 0.5f.dp,
+            color = if (isToday) accent.copy(alpha = 0.5f) else scheme.outlineVariant.copy(alpha = 0.3f),
+        ),
     ) {
         Row(
             modifier = Modifier
@@ -315,44 +352,165 @@ fun DailyForecastCard(
                 Text(
                     text = dateLabel,
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = scheme.onSurface,
                 )
                 if (dateSub.isNotEmpty()) {
                     Text(
                         text = dateSub,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = scheme.onSurfaceVariant,
                     )
                 }
             }
-            WeatherIcon(
-                condition = day.condition,
-                size = 28.sp,
-                modifier = Modifier.size(36.dp),
-            )
-            Text(
-                text = day.condition.description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Surface(
+                modifier = Modifier.size(46.dp),
+                shape = CircleShape,
+                color = accent.copy(alpha = 0.14f),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    WeatherIcon(
+                        condition = day.condition,
+                        size = 28.sp,
+                    )
+                }
+            }
+            Column(
                 modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Column(horizontalAlignment = Alignment.End) {
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 Text(
-                    text = "${day.temperatureMax.roundToInt()}°",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = accent,
-                    fontWeight = FontWeight.SemiBold,
+                    text = day.condition.description,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                Text(
+                    text = "日间 ${day.temperatureMax.roundToInt()}° · 夜间 ${day.temperatureMin.roundToInt()}°",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = "${day.temperatureMax.roundToInt()}",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = accent,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = "°",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = accent,
+                        modifier = Modifier.padding(bottom = 2.dp),
+                    )
+                }
                 Text(
                     text = "${day.temperatureMin.roundToInt()}°",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = scheme.onSurfaceVariant,
                 )
             }
         }
     }
+}
+
+@Composable
+private fun ForecastSectionHeader(modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(
+                start = MaterialTheme.spacing.xs,
+                end = MaterialTheme.spacing.xs,
+                top = MaterialTheme.spacing.xs,
+            ),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "未来几天",
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+        ) {
+            Text(
+                text = "每日预报",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(
+                    horizontal = MaterialTheme.spacing.md,
+                    vertical = MaterialTheme.spacing.xs,
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun HeroMetricChip(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(0.5f.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
+    ) {
+        Column(
+            modifier = Modifier.padding(
+                horizontal = MaterialTheme.spacing.sm + MaterialTheme.spacing.xs,
+                vertical = MaterialTheme.spacing.sm,
+            ),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun WeatherGlow(
+    color: Color,
+    modifier: Modifier = Modifier,
+    alpha: Float,
+) {
+    Box(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(
+                        color.copy(alpha = alpha),
+                        color.copy(alpha = 0f),
+                    ),
+                ),
+            ),
+    )
 }
 
 @Composable
