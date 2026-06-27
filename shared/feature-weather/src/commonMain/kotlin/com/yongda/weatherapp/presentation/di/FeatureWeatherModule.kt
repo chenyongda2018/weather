@@ -8,8 +8,8 @@ val featureWeatherModule = module {
     viewModel { params ->
         WeatherViewModel(
             permissionsController = params.get(),
-            weatherRepository = get(),
-            geocodingRepository = get(),
+            getWeather = get(),
+            searchCity = get(),
             locationProvider = get(),
         )
     }

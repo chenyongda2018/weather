@@ -8,8 +8,8 @@ import com.yongda.weatherapp.domain.location.LocationProvider
 import com.yongda.weatherapp.domain.model.CityResult
 import com.yongda.weatherapp.domain.model.Coordinates
 import com.yongda.weatherapp.domain.model.WeatherInfo
-import com.yongda.weatherapp.domain.repository.GeocodingRepository
-import com.yongda.weatherapp.domain.repository.WeatherRepository
+import com.yongda.weatherapp.domain.usecase.GetWeatherUseCase
+import com.yongda.weatherapp.domain.usecase.SearchCityUseCase
 import dev.icerock.moko.permissions.DeniedAlwaysException
 import dev.icerock.moko.permissions.DeniedException
 import dev.icerock.moko.permissions.Permission
@@ -38,8 +38,8 @@ sealed interface WeatherUiState {
 
 class WeatherViewModel(
     private val permissionsController: PermissionsController,
-    private val weatherRepository: WeatherRepository,
-    private val geocodingRepository: GeocodingRepository,
+    private val getWeather: GetWeatherUseCase,
+    private val searchCity: SearchCityUseCase,
     private val locationProvider: LocationProvider,
 ) : ViewModel() {
 
@@ -74,7 +74,7 @@ class WeatherViewModel(
 
     private suspend fun collectWeather(lat: Double, lon: Double) {
         val target = Coordinates(lat, lon)
-        weatherRepository.getWeather(lat, lon)
+        getWeather(target)
             .catch { e ->
                 if (lastTarget == target) {
                     _uiState.value = WeatherUiState.Error(e.message ?: "未知错误")
@@ -105,7 +105,7 @@ class WeatherViewModel(
         searchJob = viewModelScope.launch {
             delay(300)
             try {
-                _searchResults.value = geocodingRepository.searchCity(query)
+                _searchResults.value = searchCity(query)
             } catch (e: GeocodingException) {
                 _searchResults.value = emptyList()
             }
