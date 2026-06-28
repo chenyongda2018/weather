@@ -101,7 +101,7 @@ fun CityListScreen(
                     ) { index, entry ->
                         CityWeatherCard(
                             cityName = entry.city.name,
-                            subtitle = if (entry.isMyLocation) "我的位置" else entry.city.admin1,
+                            subtitle = if (entry.isMyLocation) null else entry.city.admin1,
                             weatherState = entry.weather,
                             onClick = {
                                 onSelectCity(index)

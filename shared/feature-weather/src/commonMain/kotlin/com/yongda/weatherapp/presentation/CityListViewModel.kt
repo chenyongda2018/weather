@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.yongda.weatherapp.domain.GeocodingException
 import com.yongda.weatherapp.domain.model.CityResult
 import com.yongda.weatherapp.domain.model.Coordinates
+import com.yongda.weatherapp.domain.model.WeatherCondition
 import com.yongda.weatherapp.domain.model.WeatherInfo
 import com.yongda.weatherapp.domain.model.WeatherResult
 import com.yongda.weatherapp.domain.repository.FavoriteCityRepository
@@ -36,6 +37,7 @@ sealed interface CityListWeatherState {
         val temperatureMax: Double,
         val temperatureMin: Double,
         val description: String,
+        val condition: WeatherCondition,
     ) : CityListWeatherState
     data object Failed : CityListWeatherState
 }
@@ -117,6 +119,7 @@ class CityListViewModel(
                                 temperatureMin = result.weather.dailyForecast.firstOrNull()?.temperatureMin
                                     ?: result.weather.current.temperature,
                                 description = result.weather.current.condition.description,
+                                condition = result.weather.current.condition,
                             )
                             index to loaded
                         } catch (_: Exception) {
