@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.yongda.weatherapp.domain.model.CityResult
 import com.yongda.weatherapp.presentation.components.CityWeatherCard
 import com.yongda.weatherapp.presentation.components.WeatherContentPanel
 import com.yongda.weatherapp.presentation.components.WeatherErrorPanel
@@ -86,6 +87,25 @@ fun CityListScreen(
                         )
                     }
                 }
+
+                CitySearchSection(
+                    query = query,
+                    searchResults = searchResults,
+                    onQueryChange = {
+                        query = it
+                        viewModel.search(it)
+                    },
+                    onSelectResult = { city ->
+                        viewModel.previewCity(city)
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            horizontal = MaterialTheme.spacing.md,
+                            vertical = MaterialTheme.spacing.sm,
+                        ),
+                )
+
                 LazyColumn(
                     modifier = Modifier
                         .weight(1f)
@@ -101,51 +121,12 @@ fun CityListScreen(
                     ) { index, entry ->
                         CityWeatherCard(
                             cityName = entry.city.name,
-                            subtitle = if (entry.isMyLocation) null else entry.city.admin1,
                             weatherState = entry.weather,
                             onClick = {
                                 onSelectCity(index)
                             },
                         )
                     }
-                }
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(MaterialTheme.spacing.md),
-                ) {
-                    if (searchResults.isNotEmpty()) {
-                        WeatherSearchResults(
-                            results = searchResults,
-                            onSelect = { city ->
-                                viewModel.previewCity(city)
-                            },
-                            modifier = Modifier.padding(bottom = MaterialTheme.spacing.sm),
-                        )
-                    }
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = {
-                            query = it
-                            viewModel.search(it)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.extraLarge,
-                        placeholder = {
-                            Text(
-                                text = "搜索城市",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Color.Transparent,
-                            unfocusedBorderColor = Color.Transparent,
-                            focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.84f),
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.76f),
-                        ),
-                    )
                 }
             }
         }
@@ -211,5 +192,57 @@ fun CityListScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CitySearchSection(
+    query: String,
+    searchResults: List<CityResult>,
+    onQueryChange: (String) -> Unit,
+    onSelectResult: (CityResult) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            shape = MaterialTheme.shapes.extraLarge,
+            placeholder = {
+                Text(
+                    text = "搜索城市",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Color.Transparent,
+                unfocusedBorderColor = Color.Transparent,
+                focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.84f),
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.76f),
+            ),
+        )
+
+        CitySearchResults(
+            searchResults = searchResults,
+            onSelectResult = onSelectResult,
+            modifier = Modifier.padding(top = MaterialTheme.spacing.sm),
+        )
+    }
+}
+
+@Composable
+private fun CitySearchResults(
+    searchResults: List<CityResult>,
+    onSelectResult: (CityResult) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (searchResults.isNotEmpty()) {
+        WeatherSearchResults(
+            results = searchResults,
+            onSelect = onSelectResult,
+            modifier = modifier,
+        )
     }
 }
