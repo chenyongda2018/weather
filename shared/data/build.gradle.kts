@@ -4,9 +4,14 @@ plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidMultiplatformLibrary)
     alias(libs.plugins.kotlinSerialization)
+    alias(libs.plugins.sqldelight)
 }
 
 kotlin {
+    jvm {
+        compilerOptions { jvmTarget = JvmTarget.JVM_11 }
+    }
+
     listOf(
         iosArm64(),
         iosSimulatorArm64()
@@ -21,6 +26,7 @@ kotlin {
 
     sourceSets {
         androidMain.dependencies {
+            implementation(libs.sqldelight.android.driver)
             implementation(libs.ktor.client.okhttp)
         }
         commonMain.dependencies {
@@ -31,11 +37,28 @@ kotlin {
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.contentNegotiation)
             implementation(libs.ktor.serialization.kotlinxJson)
-            implementation(libs.multiplatform.settings.noArg)
-            implementation(libs.multiplatform.settings.serialization)
+            implementation(libs.sqldelight.runtime)
         }
         iosMain.dependencies {
+            implementation(libs.sqldelight.native.driver)
             implementation(libs.ktor.client.darwin)
+        }
+        jvmMain.dependencies {
+            implementation(libs.sqldelight.sqlite.driver)
+        }
+        jvmTest.dependencies {
+            implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
+        }
+    }
+}
+
+sqldelight {
+    databases {
+        create("WeatherDatabase") {
+            packageName.set("com.yongda.weatherapp.data.local.db")
+            schemaOutputDirectory.set(file("src/commonMain/sqldelight/databases"))
+            verifyMigrations.set(true)
         }
     }
 }

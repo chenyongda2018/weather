@@ -1,0 +1,126 @@
+CREATE TABLE favorite_city (
+  id TEXT NOT NULL PRIMARY KEY,
+  name TEXT NOT NULL,
+  country TEXT,
+  admin1 TEXT,
+  latitude REAL NOT NULL,
+  longitude REAL NOT NULL,
+  sort_order INTEGER NOT NULL,
+  created_at_ms INTEGER NOT NULL
+);
+
+CREATE TABLE weather_cache (
+  cache_key TEXT NOT NULL PRIMARY KEY,
+  latitude REAL NOT NULL,
+  longitude REAL NOT NULL,
+  temperature REAL NOT NULL,
+  wind_speed REAL NOT NULL,
+  condition_name TEXT NOT NULL,
+  timestamp_ms INTEGER NOT NULL
+);
+
+CREATE TABLE weather_daily_forecast (
+  cache_key TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  date TEXT NOT NULL,
+  temperature_max REAL NOT NULL,
+  temperature_min REAL NOT NULL,
+  condition_name TEXT NOT NULL,
+  PRIMARY KEY (cache_key, position),
+  FOREIGN KEY (cache_key) REFERENCES weather_cache(cache_key) ON DELETE CASCADE
+);
+
+CREATE TABLE search_history (
+  query TEXT NOT NULL PRIMARY KEY,
+  updated_at_ms INTEGER NOT NULL
+);
+
+selectFavorites:
+SELECT name, country, admin1, latitude, longitude, sort_order
+FROM favorite_city
+ORDER BY sort_order ASC;
+
+upsertFavorite:
+INSERT OR REPLACE INTO favorite_city(
+  id,
+  name,
+  country,
+  admin1,
+  latitude,
+  longitude,
+  sort_order,
+  created_at_ms
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+deleteFavorite:
+DELETE FROM favorite_city
+WHERE id = ?;
+
+selectWeatherCacheForCoordinates:
+SELECT *
+FROM weather_cache
+WHERE cache_key = :cache_key
+  AND latitude >= :min_latitude
+  AND latitude <= :max_latitude
+  AND longitude >= :min_longitude
+  AND longitude <= :max_longitude
+ORDER BY timestamp_ms DESC
+LIMIT 1;
+
+upsertWeatherCache:
+INSERT OR REPLACE INTO weather_cache(
+  cache_key,
+  latitude,
+  longitude,
+  temperature,
+  wind_speed,
+  condition_name,
+  timestamp_ms
+)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+deleteDailyForecast:
+DELETE FROM weather_daily_forecast
+WHERE cache_key = ?;
+
+insertDailyForecast:
+INSERT INTO weather_daily_forecast(
+  cache_key,
+  position,
+  date,
+  temperature_max,
+  temperature_min,
+  condition_name
+)
+VALUES (?, ?, ?, ?, ?, ?);
+
+selectDailyForecast:
+SELECT date, temperature_max, temperature_min, condition_name
+FROM weather_daily_forecast
+WHERE cache_key = ?
+ORDER BY position ASC;
+
+upsertSearchHistory:
+INSERT OR REPLACE INTO search_history(query, updated_at_ms)
+VALUES (?, ?)
+;
+
+selectRecentSearchHistory:
+SELECT query
+FROM search_history
+ORDER BY updated_at_ms DESC
+LIMIT ?;
+
+selectMaxSearchHistoryUpdatedAt:
+SELECT max(updated_at_ms)
+FROM search_history;
+
+deleteOldSearchHistory:
+DELETE FROM search_history
+WHERE query NOT IN (
+  SELECT query
+  FROM search_history
+  ORDER BY updated_at_ms DESC
+  LIMIT ?
+);

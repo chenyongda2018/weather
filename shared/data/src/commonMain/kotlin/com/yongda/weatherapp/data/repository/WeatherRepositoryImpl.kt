@@ -1,7 +1,7 @@
 package com.yongda.weatherapp.data.repository
 
 import com.yongda.weatherapp.data.local.CachedWeather
-import com.yongda.weatherapp.data.local.SettingsWeatherCache
+import com.yongda.weatherapp.data.local.NoOpWeatherCache
 import com.yongda.weatherapp.data.local.WeatherCache
 import com.yongda.weatherapp.data.remote.defaultHttpClient
 import com.yongda.weatherapp.data.remote.dto.OpenMeteoResponse
@@ -22,18 +22,17 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import kotlin.math.abs
 
 class WeatherRepositoryImpl(
     private val httpClient: HttpClient = defaultHttpClient,
-    private val cache: WeatherCache = SettingsWeatherCache(),
+    private val cache: WeatherCache = NoOpWeatherCache(),
 ) : WeatherRepository {
 
     override fun getWeather(lat: Double, lon: Double): Flow<WeatherResult> = flow {
         // 1) 缓存优先：命中同一坐标的缓存就先发出去（标记为缓存数据）
-        val cached = cache.load()
-        val cacheHit = cached != null && cached.matches(lat, lon)
-        if (cached != null && cacheHit) {
+        val cached = cache.load(lat, lon)
+        val cacheHit = cached != null
+        if (cached != null) {
             emit(WeatherResult(cached.weather, cached.timestamp, fromCache = true))
         }
 
@@ -64,9 +63,6 @@ class WeatherRepositoryImpl(
         return response.toWeatherInfo()
     }
 
-    private fun CachedWeather.matches(lat: Double, lon: Double): Boolean =
-        abs(latitude - lat) < COORD_EPSILON && abs(longitude - lon) < COORD_EPSILON
-
     private fun OpenMeteoResponse.toWeatherInfo(): WeatherInfo {
         val currentWeather = CurrentWeather(
             temperature = current.temperature,
@@ -86,7 +82,5 @@ class WeatherRepositoryImpl(
 
     companion object {
         private const val BASE_URL = "https://api.open-meteo.com/v1/forecast"
-        // 约 0.01°（~1km）内视为同一地点，容忍坐标的微小浮点差异
-        private const val COORD_EPSILON = 0.01
     }
 }

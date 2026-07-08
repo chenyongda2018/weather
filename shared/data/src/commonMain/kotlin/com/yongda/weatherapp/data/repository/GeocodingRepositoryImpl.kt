@@ -1,5 +1,7 @@
 package com.yongda.weatherapp.data.repository
 
+import com.yongda.weatherapp.data.local.NoOpSearchHistoryStore
+import com.yongda.weatherapp.data.local.SearchHistoryStore
 import com.yongda.weatherapp.data.remote.defaultHttpClient
 import com.yongda.weatherapp.data.remote.dto.GeocodingResponse
 import com.yongda.weatherapp.domain.GeocodingException
@@ -14,6 +16,7 @@ import kotlinx.coroutines.CancellationException
 
 class GeocodingRepositoryImpl(
     private val httpClient: HttpClient = defaultHttpClient,
+    private val searchHistoryStore: SearchHistoryStore = NoOpSearchHistoryStore(),
 ) : GeocodingRepository {
 
     override suspend fun searchCity(query: String): List<CityResult> {
@@ -26,6 +29,7 @@ class GeocodingRepositoryImpl(
                 parameter("language", "zh")
                 parameter("format", "json")
             }.body()
+            searchHistoryStore.record(trimmed)
             response.results.orEmpty().map { dto ->
                 CityResult(
                     name = dto.name,

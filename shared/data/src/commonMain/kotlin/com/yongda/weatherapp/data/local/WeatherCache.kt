@@ -1,17 +1,14 @@
 package com.yongda.weatherapp.data.local
 
-import com.russhwolf.settings.ExperimentalSettingsApi
-import com.russhwolf.settings.Settings
-import com.russhwolf.settings.serialization.decodeValueOrNull
-import com.russhwolf.settings.serialization.encodeValue
+import com.yongda.weatherapp.data.local.db.WeatherDatabase
+import com.yongda.weatherapp.domain.model.CurrentWeather
+import com.yongda.weatherapp.domain.model.DailyWeather
+import com.yongda.weatherapp.domain.model.WeatherCondition
 import com.yongda.weatherapp.domain.model.WeatherInfo
-import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.Serializable
 
 /**
  * 缓存中的天气快照：包含其所属坐标与写入时刻，便于命中校验与「离线数据」标注。
  */
-@Serializable
 data class CachedWeather(
     val latitude: Double,
     val longitude: Double,
@@ -19,50 +16,99 @@ data class CachedWeather(
     val timestamp: Long,
 )
 
-/**
- * 「最近一次」天气缓存。只保留单条记录，新数据覆盖旧数据。
- */
+/** 按城市坐标维度保存的天气缓存。 */
 interface WeatherCache {
-    fun load(): CachedWeather?
+    fun load(latitude: Double, longitude: Double): CachedWeather?
     fun save(value: CachedWeather)
 }
 
-/**
- * 基于 multiplatform-settings 的实现。Android 走 SharedPreferences、iOS 走 NSUserDefaults。
- *
- * [Settings] 延迟创建：no-arg 的 `Settings()` 在 Android 依赖 startup 注入的 context，
- * 因此放到首次读写时才初始化，避免在不支持的环境（如纯 JVM 单元测试）构造即崩溃。
- */
-@OptIn(ExperimentalSettingsApi::class, ExperimentalSerializationApi::class)
-class SettingsWeatherCache(
-    settingsFactory: () -> Settings = { Settings() },
+class SqlDelightWeatherCache(
+    database: WeatherDatabase,
 ) : WeatherCache {
 
-    private val settings: Settings by lazy(settingsFactory)
+    private val queries = database.weatherDatabaseQueries
 
-    /**
-     * 读取缓存。任何异常（如版本升级后 schema 变化导致的反序列化失败、脏数据）都视为「缓存未命中」，
-     * 返回 null 而非抛出，避免升级后首次启动崩溃；同时清理掉这条坏数据。
-     */
-    override fun load(): CachedWeather? =
-        runCatching { settings.decodeValueOrNull(CachedWeather.serializer(), KEY_LAST_WEATHER) }
-            .getOrElse {
-                runCatching { settings.remove(KEY_LAST_WEATHER) }
-                null
+    override fun load(latitude: Double, longitude: Double): CachedWeather? {
+        val row = queries.selectWeatherCacheForCoordinates(
+            cache_key = cacheKey(latitude, longitude),
+            min_latitude = latitude - COORD_EPSILON,
+            max_latitude = latitude + COORD_EPSILON,
+            min_longitude = longitude - COORD_EPSILON,
+            max_longitude = longitude + COORD_EPSILON,
+        ).executeAsOneOrNull() ?: return null
+
+        val daily = queries.selectDailyForecast(row.cache_key)
+            .executeAsList()
+            .map {
+                DailyWeather(
+                    date = it.date,
+                    temperatureMax = it.temperature_max,
+                    temperatureMin = it.temperature_min,
+                    condition = it.condition_name.toWeatherCondition(),
+                )
             }
 
-    override fun save(value: CachedWeather) {
-        // 写缓存为「尽力而为」，失败不应影响主流程
-        runCatching { settings.encodeValue(CachedWeather.serializer(), KEY_LAST_WEATHER, value) }
+        return CachedWeather(
+            latitude = row.latitude,
+            longitude = row.longitude,
+            weather = WeatherInfo(
+                current = CurrentWeather(
+                    temperature = row.temperature,
+                    windSpeed = row.wind_speed,
+                    condition = row.condition_name.toWeatherCondition(),
+                ),
+                dailyForecast = daily,
+            ),
+            timestamp = row.timestamp_ms,
+        )
     }
 
+    override fun save(value: CachedWeather) {
+        val cacheKey = value.cacheKey()
+        queries.transaction {
+            queries.upsertWeatherCache(
+                cache_key = cacheKey,
+                latitude = value.latitude,
+                longitude = value.longitude,
+                temperature = value.weather.current.temperature,
+                wind_speed = value.weather.current.windSpeed,
+                condition_name = value.weather.current.condition.name,
+                timestamp_ms = value.timestamp,
+            )
+            queries.deleteDailyForecast(cacheKey)
+            value.weather.dailyForecast.forEachIndexed { index, forecast ->
+                queries.insertDailyForecast(
+                    cache_key = cacheKey,
+                    position = index.toLong(),
+                    date = forecast.date,
+                    temperature_max = forecast.temperatureMax,
+                    temperature_min = forecast.temperatureMin,
+                    condition_name = forecast.condition.name,
+                )
+            }
+        }
+    }
+
+    private fun CachedWeather.cacheKey(): String =
+        cacheKey(latitude, longitude)
+
+    private fun cacheKey(latitude: Double, longitude: Double): String =
+        "${latitude.roundedCoordinate()}:${longitude.roundedCoordinate()}"
+
+    private fun Double.roundedCoordinate(): String =
+        ((this * COORD_KEY_SCALE).toLong()).toString()
+
+    private fun String.toWeatherCondition(): WeatherCondition =
+        runCatching { WeatherCondition.valueOf(this) }.getOrDefault(WeatherCondition.UNKNOWN)
+
     private companion object {
-        const val KEY_LAST_WEATHER = "last_weather"
+        const val COORD_EPSILON = 0.01
+        const val COORD_KEY_SCALE = 10_000
     }
 }
 
 /** 无缓存实现：用于测试或不需要持久化的场景。 */
 class NoOpWeatherCache : WeatherCache {
-    override fun load(): CachedWeather? = null
+    override fun load(latitude: Double, longitude: Double): CachedWeather? = null
     override fun save(value: CachedWeather) = Unit
 }

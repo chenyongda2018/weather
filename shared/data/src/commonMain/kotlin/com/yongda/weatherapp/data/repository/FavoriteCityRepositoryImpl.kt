@@ -1,35 +1,29 @@
 package com.yongda.weatherapp.data.repository
 
-import com.russhwolf.settings.ExperimentalSettingsApi
-import com.russhwolf.settings.Settings
-import com.russhwolf.settings.serialization.decodeValueOrNull
-import com.russhwolf.settings.serialization.encodeValue
+import com.yongda.weatherapp.data.local.db.WeatherDatabase
 import com.yongda.weatherapp.domain.model.CityResult
+import com.yongda.weatherapp.domain.model.Coordinates
 import com.yongda.weatherapp.domain.model.hasSameIdentityAs
 import com.yongda.weatherapp.domain.repository.FavoriteCityRepository
+import com.yongda.weatherapp.platform.nowMillis
+import kotlin.math.roundToLong
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.Serializable
 
-@Serializable
-private data class FavoriteCityList(
-    val cities: List<CityResult>,
-)
-
-@OptIn(ExperimentalSettingsApi::class, ExperimentalSerializationApi::class)
 class FavoriteCityRepositoryImpl(
-    settingsFactory: () -> Settings = { Settings() },
+    database: WeatherDatabase,
 ) : FavoriteCityRepository {
 
-    private val settings: Settings by lazy(settingsFactory)
+    private val queries = database.weatherDatabaseQueries
     private val _favorites = MutableStateFlow<List<CityResult>>(emptyList())
+    private var favoriteEntries: List<FavoriteEntry> = emptyList()
     private var initialized = false
 
     private fun ensureInitialized() {
         if (!initialized) {
-            _favorites.value = loadFromSettings()
+            favoriteEntries = loadFromDatabase()
+            _favorites.value = favoriteEntries.map { it.city }
             initialized = true
         }
     }
@@ -46,34 +40,67 @@ class FavoriteCityRepositoryImpl(
 
     override suspend fun addFavorite(city: CityResult) {
         ensureInitialized()
-        val current = _favorites.value
-        if (current.any { it.hasSameIdentityAs(city) }) return
-        val updated = current + city
-        saveToSettings(updated)
-        _favorites.value = updated
+        val current = favoriteEntries
+        if (current.any { it.city.hasSameIdentityAs(city) }) return
+
+        val sortOrder = current.maxOfOrNull { it.sortOrder }?.plus(1L) ?: 0L
+        queries.upsertFavorite(
+            id = city.identityKey(),
+            name = city.name,
+            country = city.country,
+            admin1 = city.admin1,
+            latitude = city.coordinates.latitude,
+            longitude = city.coordinates.longitude,
+            sort_order = sortOrder,
+            created_at_ms = nowMillis(),
+        )
+        favoriteEntries = current + FavoriteEntry(city, sortOrder)
+        _favorites.value = favoriteEntries.map { it.city }
     }
 
     override suspend fun removeFavorite(city: CityResult) {
         ensureInitialized()
-        val updated = _favorites.value.filterNot { it.hasSameIdentityAs(city) }
-        saveToSettings(updated)
-        _favorites.value = updated
+        val stored = favoriteEntries.firstOrNull { it.city.hasSameIdentityAs(city) } ?: return
+        queries.deleteFavorite(stored.city.identityKey())
+        favoriteEntries = favoriteEntries.filterNot { it.city.hasSameIdentityAs(city) }
+        _favorites.value = favoriteEntries.map { it.city }
     }
 
-    private fun loadFromSettings(): List<CityResult> =
-        runCatching {
-            settings.decodeValueOrNull(FavoriteCityList.serializer(), KEY_FAVORITE_CITIES)?.cities
-        }.getOrNull().orEmpty()
+    private fun loadFromDatabase(): List<FavoriteEntry> =
+        queries.selectFavorites()
+            .executeAsList()
+            .map {
+                FavoriteEntry(
+                    city = CityResult(
+                        name = it.name,
+                        country = it.country,
+                        admin1 = it.admin1,
+                        coordinates = Coordinates(it.latitude, it.longitude),
+                    ),
+                    sortOrder = it.sort_order,
+                )
+            }
 
-    private fun saveToSettings(cities: List<CityResult>) {
-        settings.encodeValue(
-            serializer = FavoriteCityList.serializer(),
-            key = KEY_FAVORITE_CITIES,
-            value = FavoriteCityList(cities),
-        )
-    }
+    private fun CityResult.identityKey(): String =
+        listOf(
+            name.normalizedIdentityPart(),
+            country.normalizedIdentityPart(),
+            admin1.normalizedIdentityPart(),
+            coordinates.latitude.roundedCoordinate(),
+            coordinates.longitude.roundedCoordinate(),
+        ).joinToString("|")
+
+    private fun String?.normalizedIdentityPart(): String = this.orEmpty().trim().lowercase()
+
+    private fun Double.roundedCoordinate(): String =
+        (this * COORD_KEY_SCALE).roundToLong().toString()
+
+    private data class FavoriteEntry(
+        val city: CityResult,
+        val sortOrder: Long,
+    )
 
     private companion object {
-        const val KEY_FAVORITE_CITIES = "favorite_cities"
+        const val COORD_KEY_SCALE = 100
     }
 }
